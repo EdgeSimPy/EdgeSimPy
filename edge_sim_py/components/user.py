@@ -274,6 +274,13 @@ class User(ComponentManager, Agent):
             path = [[NetworkSwitch.find_by_id(i) for i in p] for p in self.communication_paths[str(app.id)]]
             topology._release_communication_path(communication_path=path, app=app)
 
+            # Links are tagged per application (not per user), so links released above may still be used by other users
+            # accessing the same application. Re-tagging those users' current paths keeps the links' metadata consistent
+            for user in app.users:
+                if user != self and str(app.id) in user.communication_paths:
+                    path = [[NetworkSwitch.find_by_id(i) for i in p] for p in user.communication_paths[str(app.id)]]
+                    topology._allocate_communication_path(communication_path=path, app=app)
+
     def _connect_to_application(self, app: object, delay_sla: float) -> object:
         """Connects the user to a given application, establishing all the relationship attributes in both objects.
 

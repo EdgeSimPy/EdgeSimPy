@@ -114,6 +114,10 @@ class Topology(ComponentManager, nx.Graph, Agent):
                     node1 = path[i]
                     node2 = path[i + 1]
 
+                    # Skipping links that are no longer part of the topology (e.g., links removed by the user)
+                    if not self.has_edge(node1, node2):
+                        continue
+
                     link = self[node1][node2]
 
                     if app not in link["applications"]:
@@ -131,6 +135,11 @@ class Topology(ComponentManager, nx.Graph, Agent):
                 for i in range(len(path) - 1):
                     node1 = path[i]
                     node2 = path[i + 1]
+
+                    # Skipping links that are no longer part of the topology (e.g., links removed by the user)
+                    if not self.has_edge(node1, node2):
+                        continue
+
                     link = self[node1][node2]
 
                     if app in link["applications"]:
