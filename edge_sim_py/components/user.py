@@ -154,8 +154,15 @@ class User(ComponentManager, Agent):
         if self.coordinates != self.coordinates_trace[self.model.schedule.steps]:
             self.coordinates = self.coordinates_trace[self.model.schedule.steps]
 
-            # Connecting the user to the closest base station
+            # Connecting the user to the closest base station (and keeping the base stations' user lists consistent)
+            previous_base_station = self.base_station
             self.base_station = BaseStation.find_by(attribute_name="coordinates", attribute_value=self.coordinates)
+
+            if previous_base_station != self.base_station:
+                if previous_base_station is not None and self in previous_base_station.users:
+                    previous_base_station.users.remove(self)
+                if self.base_station is not None and self not in self.base_station.users:
+                    self.base_station.users.append(self)
 
             for application in self.applications:
                 # Only updates the routing path of apps available (i.e., whose services are available)
@@ -164,6 +171,7 @@ class User(ComponentManager, Agent):
                     # Recomputing user communication paths
                     self.set_communication_path(app=application)
                 else:
+                    self._release_communication_path(app=application)
                     self.communication_paths[str(application.id)] = []
                     self._compute_delay(app=application)
 
@@ -213,9 +221,7 @@ class User(ComponentManager, Agent):
         topology = Topology.first()
 
         # Releasing links used in the past to connect the user with its application
-        if app in self.communication_paths:
-            path = [[NetworkSwitch.find_by_id(i) for i in p] for p in self.communication_paths[str(app.id)]]
-            topology._release_communication_path(communication_path=path, app=app)
+        self._release_communication_path(app=app)
 
         # Defining communication path
         if len(communication_path) > 0:
@@ -256,6 +262,24 @@ class User(ComponentManager, Agent):
         self._compute_delay(app=app, metric="latency")
 
         return self.communication_paths[str(app.id)]
+
+    def _release_communication_path(self, app: object):
+        """Releases the network links currently used to connect the user to a given application.
+
+        Args:
+            app (object): User application.
+        """
+        if str(app.id) in self.communication_paths:
+            topology = Topology.first()
+            path = [[NetworkSwitch.find_by_id(i) for i in p] for p in self.communication_paths[str(app.id)]]
+            topology._release_communication_path(communication_path=path, app=app)
+
+            # Links are tagged per application (not per user), so links released above may still be used by other users
+            # accessing the same application. Re-tagging those users' current paths keeps the links' metadata consistent
+            for user in app.users:
+                if user != self and str(app.id) in user.communication_paths:
+                    path = [[NetworkSwitch.find_by_id(i) for i in p] for p in user.communication_paths[str(app.id)]]
+                    topology._allocate_communication_path(communication_path=path, app=app)
 
     def _connect_to_application(self, app: object, delay_sla: float) -> object:
         """Connects the user to a given application, establishing all the relationship attributes in both objects.

@@ -289,7 +289,7 @@ class EdgeServer(ComponentManager, Agent):
         """
         # Gathering layers present in the target server (layers, download_queue, waiting_queue)
         layers_downloaded = [layer for layer in self.container_layers]
-        layers_on_download_queue = [flow.metadata["object"] for flow in self.download_queue if flow.metadata["object"] == "layer"]
+        layers_on_download_queue = [flow.metadata["object"] for flow in self.download_queue if flow.metadata["type"] == "layer"]
         layers_on_waiting_queue = [layer for layer in self.waiting_queue]
         layers = layers_downloaded + layers_on_download_queue + layers_on_waiting_queue
 
