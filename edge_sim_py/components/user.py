@@ -154,8 +154,15 @@ class User(ComponentManager, Agent):
         if self.coordinates != self.coordinates_trace[self.model.schedule.steps]:
             self.coordinates = self.coordinates_trace[self.model.schedule.steps]
 
-            # Connecting the user to the closest base station
+            # Connecting the user to the closest base station (and keeping the base stations' user lists consistent)
+            previous_base_station = self.base_station
             self.base_station = BaseStation.find_by(attribute_name="coordinates", attribute_value=self.coordinates)
+
+            if previous_base_station != self.base_station:
+                if previous_base_station is not None and self in previous_base_station.users:
+                    previous_base_station.users.remove(self)
+                if self.base_station is not None and self not in self.base_station.users:
+                    self.base_station.users.append(self)
 
             for application in self.applications:
                 # Only updates the routing path of apps available (i.e., whose services are available)
